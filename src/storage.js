@@ -55,11 +55,11 @@ function getConfigDir() {
     let configDir;
 
     if (platform === 'win32') {
-        configDir = path.join(os.homedir(), 'AppData', 'Roaming', 'ai-teleprompter-qwen-config');
+        configDir = path.join(os.homedir(), 'AppData', 'Roaming', 'boss-intern-prompter-config');
     } else if (platform === 'darwin') {
-        configDir = path.join(os.homedir(), 'Library', 'Application Support', 'ai-teleprompter-qwen-config');
+        configDir = path.join(os.homedir(), 'Library', 'Application Support', 'boss-intern-prompter-config');
     } else {
-        configDir = path.join(os.homedir(), '.config', 'ai-teleprompter-qwen-config');
+        configDir = path.join(os.homedir(), '.config', 'boss-intern-prompter-config');
     }
 
     return configDir;

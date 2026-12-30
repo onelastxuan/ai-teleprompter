@@ -1,0 +1,10 @@
+const fs=require('node:fs'),path=require('node:path')
+const out=process.argv[2]||'dist/Boss-Intern',app=out+'/resources/app'
+if(process.platform!=='win32'||process.arch!=='x64'||fs.existsSync(out))throw Error('Use a fresh target on Windows x64')
+fs.cpSync('node_modules/electron/dist',out,{recursive:true,filter:p=>path.basename(p)!=='default_app.asar'})
+fs.renameSync(out+'/electron.exe',out+'/Boss Intern 提词器.exe')
+fs.cpSync('src',app+'/src',{recursive:true,filter:p=>path.basename(p)!=='generated'})
+for(const f of ['package.json','package-lock.json'])fs.copyFileSync(f,app+'/'+f)
+for(const f of ['context.example.txt','README.md','LICENSE'])fs.copyFileSync(f,out+'/'+(f==='LICENSE'?'LICENSE-GPL.txt':f))
+fs.writeFileSync(out+'/使用说明.txt','\uFEFF'+fs.readFileSync('README.md','utf8'))
+require('node:child_process').execSync('npm.cmd ci --omit=dev --ignore-scripts --no-audit --no-fund --prefer-offline',{cwd:app,stdio:'inherit'})

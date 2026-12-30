@@ -1,0 +1,18 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
+<title>Boss Intern 提词器</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f8f8;color:#12343a;font:14px/1.5 "Microsoft YaHei",sans-serif}main{padding:26px 34px}h1{font-size:25px;margin:4px 0}b,summary{color:#087568}p{color:#476166;margin:5px 0 15px}input,select,button{display:block;width:100%;font:inherit;padding:9px;border-radius:8px;border:1px solid #b6cfcd;margin:4px 0 11px;background:white}input:focus{outline:2px solid #087568}button{background:#086e63;color:white;font-weight:600;cursor:pointer}details{margin:12px 0}summary{cursor:pointer}small{display:block;color:#546c72;margin-top:8px}output{color:#aa371a}
+</style>
+<main><b>模拟面试　/　演讲练习</b><h1>Boss Intern 提词器</h1>
+<p>选择服务，输入自己的密钥。密钥仅本次运行有效。</p>
+<form><label>模型服务<select name="vendor"><option value="dash">通义千问 · 百炼</option><option value="ds">DeepSeek</option><option value="oa">OpenAI</option><option value="custom">自定义 · OpenAI 兼容接口</option></select></label>
+<label>接口地址<input name="root" type="url" required placeholder="https://…/v1"></label>
+<label>文字模型<input name="model" required placeholder="模型 ID"></label>
+<label>API Key<input name="key" type="password" autocomplete="off" placeholder="粘贴当前服务的 API Key" required autofocus></label>
+<details><summary>语音与截图模型 · 留空关闭</summary>
+<label>语音转写<input name="audio" placeholder="兼容 /audio/transcriptions 的模型 ID"></label>
+<label>截图问答<input name="vision" placeholder="支持图像的模型 ID"></label></details>
+<output role="alert"></output><button>进入提词器</button></form>
+<small>请核对接口地址。问题、材料及启用的音频或截图会按功能发往该服务，可能产生费用。请先取得参与者同意。</small></main>
+<script src="setup-form.js"></script></html>

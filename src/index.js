@@ -3,7 +3,8 @@ if (require('electron-squirrel-startup')) {
 }
 
 const { app, autoUpdater, BrowserWindow, globalShortcut, shell, ipcMain } = require('electron');
-app.setPath('userData',require('path').join(app.getPath('appData'),'AI-Teleprompter-Qwen'));
+app.setName('Boss Intern 提词器');
+app.setPath('userData',require('path').join(app.getPath('appData'),'Boss-Intern-Prompter'));
 const { updateElectronApp, UpdateSourceType } = require('update-electron-app');
 const diagnostics = require('./utils/diagnostics');
 const analytics = require('./utils/analytics');
@@ -58,6 +59,8 @@ function createMainWindow() {
 }
 
 app.whenReady().then(async () => {
+    const setup = await require('./setup')();
+    if (!setup || setup.isDestroyed()) return;
     // Initialize storage (checks version, resets if needed)
     storage.initializeStorage();
     analytics.init(app);
@@ -70,6 +73,7 @@ app.whenReady().then(async () => {
     }
     const cloudAuth = setupCloudAuthIpc({ ipcMain, store: storage, getMainWindow: () => mainWindow, track: analytics.capture });
     createMainWindow();
+    setup.destroy();
     require('./utils/live-settings').setupLiveSettings(() => mainWindow);
     require('./utils/live-upgrade').setupLiveUpgrade(() => mainWindow);
     setupGeminiIpcHandlers(geminiSessionRef, cloudAuth, () => mainWindow);

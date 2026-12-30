@@ -1,15 +1,16 @@
 {
-  "name": "ai-teleprompter-qwen",
-  "productName": "AI Teleprompter",
-  "version": "1.0.7-qwen.1",
+  "name": "boss-intern-teleprompter",
+  "productName": "Boss Intern 提词器",
+  "version": "1.1.0",
   "description": "中文语音提词与模拟面试练习工具，基于 Cheating Daddy 1.0.7 修改",
   "main": "src/index.js",
   "scripts": {
     "start": "electron .",
+    "portable": "node build-portable.cjs",
     "test": "node --test test/*.test.cjs"
   },
   "keywords": [
-    "qwen",
+    "interview",
     "teleprompter"
   ],
   "author": {

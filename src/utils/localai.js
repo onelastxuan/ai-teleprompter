@@ -131,15 +131,16 @@ function createWavBuffer(pcm16Buffer) {
 }
 
 async function dash(payload) {
-const url=require('./qwen-config').endpoint(process.env.DASHSCOPE_BASE_URL);
-if(!process.env.DASHSCOPE_API_KEY?.trim())throw Error('请设置 DASHSCOPE_API_KEY 后重新启动');
-const r=await fetch(url+'/chat/completions',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Authorization:'Bearer '+process.env.DASHSCOPE_API_KEY},body:JSON.stringify(payload),signal:AbortSignal.timeout(45000)});
+const {key,base:url}=require('./provider').get();
+const r=await fetch(url+'/chat/completions',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify(payload),signal:AbortSignal.timeout(45000)});
 if(!r.ok)throw Error(payload.model+' HTTP '+r.status+' '+(await r.json().catch(()=>({}))).error?.code);
 return r;
 }
 async function transcribeAudio(pcm) {
 if(calculateRms(pcm)<0.001)return ""; const data='data:audio/wav;base64,'+createWavBuffer(pcm).toString('base64');
-const r=await dash({model:'qwen3-asr-flash',messages:[{role:'user',content:[{type:'input_audio',input_audio:{data}}]}],asr_options:{language:'zh'}});
+const provider=require('./provider'),cfg=provider.get()
+if(!cfg.dash)return provider.transcribe(createWavBuffer(pcm))
+const r=await dash({model:cfg.audio,messages:[{role:'user',content:[{type:'input_audio',input_audio:{data}}]}],asr_options:{language:'zh'}});
 return (await r.json()).choices[0].message.content.trim();
 }
 async function handleSpeechEnd(audioData) {
@@ -197,7 +198,10 @@ async function readStreamingResponse(response, onText) {
 }
 
 async function requestLlama(messages, onText) {
-    const response=await dash({model:messages.some(m=>Array.isArray(m.content))?'qwen-vl-plus':llamaModel,messages,stream:true,enable_thinking:false,max_tokens:4096});
+    const cfg=require('./provider').get()
+    const model=messages.some(m=>Array.isArray(m.content))?cfg.vision:cfg.model
+    if(!model)throw Error('未配置截图模型，请重启后填写')
+    const response=await dash({model,messages,stream:true,...(cfg.dash?{enable_thinking:false,max_tokens:4096}:{})});
     return readStreamingResponse(response, onText);
 }
 
@@ -396,9 +400,7 @@ async function initializeLocalSession(model, whisperModel, profile, customPrompt
         const folder=require('electron').app.isPackaged?path.dirname(process.execPath):path.resolve(__dirname,'../..');
         const notes=require('./qwen-config').context(folder);
         currentSystemPrompt = (customPrompt==='brief'?getSystemPrompt(profile,'',false):"你是中文技术面试练习助手。直接用第一人称回答当前问题。资料是事实参考，不能把推测、建议或仿真当作实际经历。项目指标以核对记录为准，未记录的参数、训练和业务结果不要编造。技术题先用一句话说核心结论，然后按问题选择最相关的2至4个细节，通常200至400字，不凑字数。重点词加粗，短段落方便扫读。问原理就讲机制、公式变量、具体例子和取舍。问项目实现就说清输入、关键状态、决策条件、失败路径和如何验证。问指标先交代样本、分母、基线与实验条件，再说改动、收益、局限和如何排除其他原因。问代码时给最小示例和复杂度，区分示例与真实源码。问具身方案时说明前置条件、动作、观测反馈与停止条件。追问直接深入新增细节，不复述开场。简单事实题简短回答。")+'\n'+notes;
-        llamaModel = model;
-
-        llamaModel=model==='qwen4-max'?'qwen4-max':'qwen-plus';
+        llamaModel=require('./provider').get().model;
         currentSystemPrompt+='\n请使用简体中文回答。';
         isSpeaking = false;
         speechBuffers = [];
@@ -412,7 +414,7 @@ async function initializeLocalSession(model, whisperModel, profile, customPrompt
         initializationController = null;
         sendToRenderer('local-ai-download-progress', { active: false });
         sendToRenderer('session-initializing', false);
-        sendToRenderer('update-status', '百炼云端 · 正在听取问题');
+        sendToRenderer('update-status', llamaModel + (require('./provider').get().audio ? ' · 正在听取问题' : ' · 文字模式'));
         console.log('[LocalAI] Native session initialized successfully');
         return true;
     } catch (error) {
@@ -434,6 +436,7 @@ async function initializeLocalSession(model, whisperModel, profile, customPrompt
 }
 
 function processLocalAudio(monoChunk24k) {
+    if (!isLocalActive || !require("./provider").get().audio) return;
     if (!isLocalActive) return;
 
     const pcm16k = resample24kTo16k(monoChunk24k);

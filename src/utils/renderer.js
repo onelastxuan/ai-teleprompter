@@ -161,7 +161,7 @@ async function initializeLocal(profile = 'interview') {
     const whisperModel = prefs.whisperModel || 'tiny.en';
     const customPrompt = prefs.customPrompt || '';
 
-    const success = await ipcRenderer.invoke('initialize-local', localStorage.getItem('answerModel')==='qwen4-max'?'qwen4-max':'qwen-plus', whisperModel, profile, localStorage.getItem('qwenDepth')==='brief'?'brief':'tech');
+    const success = await ipcRenderer.invoke('initialize-local', 'configured', whisperModel, profile, localStorage.getItem('qwenDepth')==='brief'?'brief':'tech');
     if (success) {
         cheatingDaddy.setStatus('Local AI Live');
         return true;
