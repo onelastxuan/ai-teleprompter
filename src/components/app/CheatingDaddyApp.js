@@ -1,0 +1,1655 @@
+import '../views/PermissionGate.js';
+import { brandStyles } from '../brandStyles.js';
+import { billingDashboardUrl, DEFAULT_DASHBOARD_URL, formatMinutes, isBillingErrorCode } from '../billingUtils.js';
+import { html, css, LitElement } from '../../assets/lit-core-2.7.4.min.js';
+import { MainView } from '../views/MainView.js';
+import { CustomizeView } from '../views/CustomizeView.js';
+import { HelpView } from '../views/HelpView.js';
+import { HistoryView } from '../views/HistoryView.js';
+import { AssistantView } from '../views/AssistantView.js';
+import { OnboardingView } from '../views/OnboardingView.js';
+import { AICustomizeView } from '../views/AICustomizeView.js';
+import { FeedbackView } from '../views/FeedbackView.js';
+import '../views/StartSessionDialog.js';
+import '../views/SessionReportDialog.js';
+
+export class CheatingDaddyApp extends LitElement {
+    static styles = [
+        css`
+            div,
+            nav,
+            button,
+            h1,
+            span {
+                box-sizing: border-box;
+                font-family: var(--font);
+                margin: 0;
+                padding: 0;
+                cursor: default;
+                user-select: none;
+            }
+
+            :host {
+                display: block;
+                width: 100%;
+                height: 100vh;
+                overflow: hidden;
+                border-radius: 16px;
+                background: transparent;
+                color: var(--text-primary);
+            }
+
+            /* ── Full app shell: top navigation and content ── */
+
+            .app-shell {
+                background: var(--neutral-ffffff, #ffffff);
+                display: flex;
+                flex-direction: column;
+                height: calc(100vh - 2px);
+                margin: 1px;
+                overflow: hidden;
+                border: 2px solid rgba(255, 255, 255, 0.18);
+                border-radius: 16px;
+            }
+
+            .drag-region {
+                flex: 1;
+                height: 100%;
+                -webkit-app-region: no-drag;
+            }
+
+            .window-controls {
+                position: absolute;
+                right: 12px;
+                top: 8px;
+                bottom: 0;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                z-index: 20;
+                -webkit-app-region: no-drag;
+            }
+
+            .update-status-wrap {
+                position: relative;
+                display: inline-flex;
+                align-items: center;
+            }
+
+            .update-loader-btn {
+                width: 38px;
+                height: 38px;
+                border-radius: 50%;
+                border: 1px solid var(--neutral-cfcfd7, #cfcfd7);
+                background: linear-gradient(var(--neutral-ffffff, #ffffff), var(--neutral-eeeef2, #eeeef2));
+                box-shadow:
+                    inset 0 1px #fff,
+                    0 2px 3px #1717170c;
+                color: var(--neutral-555555, #555555);
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+            }
+
+            :host-context([data-theme='dark']) .update-loader-btn {
+                background: linear-gradient(180deg, #1b1b1f, #131317);
+                border-color: #2c2c32;
+                color: #d4d4dc;
+                box-shadow:
+                    inset 0 1px 0 #ffffff0d,
+                    inset 0 -1px 0 #00000040,
+                    0 2px 3px #00000045;
+            }
+
+            .update-spinner {
+                width: 15px;
+                height: 15px;
+                border: 2px solid currentColor;
+                border-right-color: transparent;
+                border-radius: 50%;
+                animation: update-spin 0.8s linear infinite;
+            }
+
+            @keyframes update-spin {
+                to {
+                    transform: rotate(360deg);
+                }
+            }
+
+            @media (prefers-reduced-motion: reduce) {
+                .update-spinner {
+                    animation-duration: 2.4s;
+                }
+            }
+
+            .update-restart-btn {
+                height: 38px;
+                padding: 0 12px;
+                border-radius: 99px;
+                border: 1px solid transparent;
+                background: var(--accent, #4f46e5);
+                color: #ffffff;
+                font-size: 12px;
+                font-weight: 600;
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                white-space: nowrap;
+                cursor: pointer;
+                transition: filter 0.15s ease;
+            }
+
+            .update-restart-btn:hover {
+                filter: brightness(1.08);
+            }
+
+            :host-context([data-theme='dark']) .update-restart-btn {
+                background: linear-gradient(180deg, #f7ff5c 0%, #e4ff00 54%, #c4dc00 100%);
+                border: 0;
+                color: #03050a;
+                font-weight: 700;
+                box-shadow:
+                    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+                    0 0 20px -6px rgba(228, 255, 0, 0.65);
+            }
+
+            .update-tooltip {
+                position: absolute;
+                top: calc(100% + 8px);
+                right: 0;
+                padding: 6px 10px;
+                border-radius: 8px;
+                background: #17171c;
+                color: #f4f4f6;
+                border: 1px solid rgba(255, 255, 255, 0.12);
+                font-size: 12px;
+                font-weight: 500;
+                line-height: 1.2;
+                white-space: nowrap;
+                pointer-events: none;
+                opacity: 0;
+                transition: opacity 0.14s ease;
+                box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+                z-index: 10000;
+            }
+
+            .update-status-wrap:hover .update-tooltip,
+            .update-status-wrap:focus-within .update-tooltip,
+            .update-status-wrap:focus-visible .update-tooltip {
+                opacity: 1;
+            }
+
+            @media (max-width: 940px) {
+                .update-restart-btn {
+                    width: 38px;
+                    padding: 0;
+                    justify-content: center;
+                }
+                .update-restart-label {
+                    display: none;
+                }
+            }
+
+            .version-text {
+                font-size: var(--font-size-xs);
+                color: var(--text-muted);
+                padding: var(--space-xs) var(--space-md);
+            }
+
+            /* ── Main content area ── */
+
+            .content {
+                flex: 1;
+                min-height: 0;
+                overflow: hidden;
+                display: flex;
+                flex-direction: column;
+                background: var(--neutral-ffffff, #ffffff);
+            }
+
+            .app-shell.live {
+                background: var(--bg-app);
+            }
+            .app-shell.live .content,
+            .app-shell.live .live-bar {
+                background: transparent;
+            }
+
+            /* Live mode top bar */
+            .live-bar {
+                position: relative;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 0 var(--space-md);
+                background: var(--bg-surface);
+                border-bottom: 1px solid var(--border);
+                height: 36px;
+                -webkit-app-region: drag;
+            }
+
+            .live-bar-left {
+                display: flex;
+                align-items: center;
+                -webkit-app-region: drag;
+                z-index: 1;
+            }
+
+            .live-bar-back {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                color: var(--text-muted);
+                cursor: pointer;
+                background: none;
+                border: none;
+                padding: var(--space-xs);
+                border-radius: var(--radius-sm);
+                transition: color var(--transition);
+            }
+
+            .live-bar-back:hover {
+                color: var(--text-primary);
+            }
+
+            .live-bar-back svg {
+                width: 14px;
+                height: 14px;
+            }
+
+            .live-brand {
+                margin-left: 8px;
+                font-family: 'Bangers', sans-serif;
+                font-size: 22px;
+                font-weight: 400;
+                line-height: 1;
+                color: var(--text-primary);
+                white-space: nowrap;
+                -webkit-app-region: drag;
+            }
+
+            .live-bar-right {
+                display: flex;
+                align-items: center;
+                gap: var(--space-md);
+                -webkit-app-region: drag;
+                z-index: 1;
+            }
+
+            .live-bar button,
+            .live-bar button svg,
+            .live-bar button svg * {
+                -webkit-app-region: no-drag;
+            }
+
+            .live-bar button svg {
+                pointer-events: none;
+            }
+
+            .live-bar-text {
+                font-size: var(--font-size-xs);
+                color: var(--text-muted);
+                font-family: var(--font-mono);
+                white-space: nowrap;
+            }
+
+            .live-bar-text.clickable {
+                cursor: pointer;
+                transition: color var(--transition);
+            }
+
+            .live-bar-text.clickable:hover {
+                color: var(--text-primary);
+            }
+
+            /* Content inner */
+            .content-inner {
+                flex: 1;
+                min-height: 0;
+                overflow-y: auto;
+                overflow-x: hidden;
+            }
+
+            .content-inner.live {
+                overflow: hidden;
+                display: flex;
+                flex-direction: column;
+            }
+
+            /* Onboarding fills everything */
+            .fullscreen {
+                position: fixed;
+                inset: 0;
+                z-index: 100;
+                background: var(--neutral-ffffff, #ffffff);
+                border-radius: 16px;
+                overflow: hidden;
+            }
+
+            ::-webkit-scrollbar {
+                width: 6px;
+                height: 6px;
+            }
+
+            ::-webkit-scrollbar-track {
+                background: transparent;
+            }
+
+            ::-webkit-scrollbar-thumb {
+                background: var(--border-strong);
+                border-radius: 3px;
+            }
+
+            ::-webkit-scrollbar-thumb:hover {
+                background: var(--neutral-444444, #444444);
+            }
+        `,
+        css`
+            .app-shell,
+            .fullscreen {
+                border: 1px solid rgba(23, 23, 37, 0.16);
+                box-shadow:
+                    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+                    inset 0 -1px 0 rgba(23, 23, 37, 0.06);
+            }
+            .app-shell {
+                position: relative;
+                margin: 0;
+                height: 100vh;
+            }
+            .app-shell::before,
+            .fullscreen::before {
+                content: '';
+                position: absolute;
+                inset: 0;
+                border-radius: inherit;
+                padding: 1px;
+                background: linear-gradient(
+                    142deg,
+                    rgba(255, 255, 255, 0.6) 0%,
+                    rgba(23, 23, 37, 0.1) 32%,
+                    rgba(23, 23, 37, 0.08) 68%,
+                    rgba(23, 23, 37, 0.14) 100%
+                );
+                -webkit-mask:
+                    linear-gradient(#fff 0 0) content-box,
+                    linear-gradient(#fff 0 0);
+                -webkit-mask-composite: xor;
+                mask:
+                    linear-gradient(#fff 0 0) content-box,
+                    linear-gradient(#fff 0 0);
+                mask-composite: exclude;
+                pointer-events: none;
+                z-index: 9999;
+            }
+            :host-context([data-theme='dark']) .app-shell,
+            :host-context([data-theme='dark']) .fullscreen {
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                box-shadow:
+                    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+                    inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+            }
+            :host-context([data-theme='dark']) .app-shell::before,
+            :host-context([data-theme='dark']) .fullscreen::before {
+                background: linear-gradient(
+                    142deg,
+                    rgba(255, 255, 255, 0.22) 0%,
+                    rgba(255, 255, 255, 0.09) 28%,
+                    rgba(255, 255, 255, 0.04) 60%,
+                    rgba(180, 215, 255, 0.13) 100%
+                );
+            }
+            .version-text {
+                font-family: var(--font-mono);
+            }
+            .live-bar {
+                border-bottom: 1px solid var(--border);
+            }
+            .content-inner {
+                min-width: 0;
+            }
+        `,
+        brandStyles,
+        css`
+            .top-navigation {
+                position: relative;
+                z-index: 20;
+                display: flex;
+                align-items: center;
+                gap: 20px;
+                padding: 8px 84px 0;
+                -webkit-app-region: no-drag;
+                background: var(--neutral-ffffff, #ffffff);
+                flex-shrink: 0;
+            }
+            .app-shell.cloud-home {
+                background: var(--neutral-ffffff, #ffffff);
+            }
+            .app-shell.cloud-home .top-navigation,
+            .app-shell.cloud-home .content {
+                background: transparent;
+            }
+            .navigation-meta {
+                position: absolute;
+                right: 20px;
+                top: 58px;
+                z-index: 10000;
+                -webkit-app-region: no-drag;
+            }
+
+            .navigation-scroll {
+                text-align: center;
+                flex: 1;
+                overflow-x: auto;
+                min-width: 0;
+                padding: 4px 0;
+                -webkit-app-region: no-drag;
+            }
+            .segments {
+                --brand-indigo: var(--accent);
+                --brand-surface: #f2f2f2;
+                font:
+                    15px/1.6 Geist,
+                    Arial,
+                    sans-serif;
+                white-space: nowrap;
+            }
+            .segments button {
+                all: revert;
+                box-sizing: border-box;
+                font: inherit;
+                cursor: pointer;
+                color: inherit;
+            }
+            .segments button:focus-visible {
+                outline: 2px solid var(--brand-indigo);
+                outline-offset: 4px;
+            }
+            /* Copied verbatim from web/assets/brand.css: Selection and toggle. */
+            .segments {
+                display: inline-flex;
+                gap: 4px;
+                background: var(--brand-surface);
+                padding: 4px;
+                border-radius: 99px;
+            }
+            .segments button {
+                border: 0;
+                border-radius: 99px;
+                background: none;
+                padding: 8px 18px;
+                font-size: 12px;
+            }
+            .segments button[aria-pressed='true'] {
+                background: var(--neutral-ffffff, #ffffff);
+                box-shadow: 0 1px 4px #00000015;
+                color: var(--brand-indigo);
+            }
+            .segments {
+                background: linear-gradient(180deg, var(--neutral-dedee3, #dedee3), var(--neutral-ededf0, #ededf0));
+                border: 1px solid var(--neutral-d0d0d7, #d0d0d7);
+                box-shadow:
+                    inset 0 2px 4px #17171716,
+                    0 1px 0 #fff;
+                padding: 5px;
+            }
+            .segments button {
+                border: 1px solid transparent;
+                color: var(--neutral-616168, #616168);
+                transition:
+                    box-shadow 0.15s,
+                    background 0.15s,
+                    color 0.15s;
+            }
+            .segments button[aria-pressed='true'] {
+                background: linear-gradient(
+                    180deg,
+                    var(--neutral-ffffff, #ffffff) 0%,
+                    var(--neutral-f7f7f9, #f7f7f9) 48%,
+                    var(--neutral-e5e5eb, #e5e5eb) 51%,
+                    var(--neutral-f5f5f8, #f5f5f8) 100%
+                );
+                border-color: var(--neutral-c5c5d0, #c5c5d0);
+                box-shadow:
+                    inset 0 1px 0 #fff,
+                    0 1px 2px #17171720,
+                    0 3px 6px -3px #17171730;
+                color: var(--brand-indigo);
+                text-shadow: 0 1px 0 #fff;
+            }
+            @media (max-width: 760px) {
+                .top-navigation {
+                    padding: 8px 84px 0;
+                    gap: 10px;
+                }
+            }
+        `,
+        css`
+            .context-dialog {
+                box-sizing: border-box;
+                width: min(680px, calc(100% - 32px));
+                max-height: calc(100% - 32px);
+                overflow: auto;
+                padding: 28px;
+                border: 1px solid var(--dialog-border, #d7d5e4);
+                border-radius: 18px;
+                color: var(--neutral-171717, #171717);
+                background: var(--dialog-bg, linear-gradient(var(--neutral-ffffff, #ffffff), var(--neutral-fafafa, #fafafa)));
+                box-shadow: var(--dialog-shadow, 0 20px 60px #0003);
+                -webkit-app-region: no-drag;
+            }
+            .context-dialog::backdrop {
+                background: var(--dialog-backdrop, #17172566);
+                backdrop-filter: var(--dialog-backdrop-filter, none);
+            }
+            .context-dialog h2 {
+                margin: 0 0 20px;
+                font-size: 22px;
+                font-weight: 500;
+            }
+            .context-dialog textarea {
+                box-sizing: border-box;
+                width: 100%;
+                height: 360px;
+                resize: none;
+            }
+            .context-dialog p {
+                font-size: 13px;
+                line-height: 1.6;
+                color: var(--neutral-666666, #666666);
+            }
+            .context-dialog .context-actions {
+                display: flex;
+                justify-content: space-between;
+                gap: 16px;
+                margin-top: 24px;
+            }
+            .context-dialog button.context-cancel {
+                background: none;
+                border: 0;
+                box-shadow: none;
+                text-shadow: none;
+                padding: 6px 0;
+            }
+            .context-dialog .context-error {
+                color: #b42318;
+            }
+            .live-billing-pill {
+                font-size: 11px;
+                font-family: var(--font-mono);
+                color: var(--text-muted);
+                white-space: nowrap;
+            }
+            .live-billing-pill.warning {
+                color: #b45309;
+            }
+            .trial-session-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                height: 38px;
+                padding: 0 16px;
+                border-radius: 999px;
+                border: 1px solid var(--border-strong);
+                background: var(--bg-surface);
+                color: var(--text-primary);
+                font-size: 13px;
+                font-weight: 600;
+                line-height: 1;
+                white-space: nowrap;
+                -webkit-app-region: drag;
+            }
+            .trial-session-pill svg {
+                width: 16px;
+                height: 16px;
+                flex-shrink: 0;
+                color: var(--accent, #1648e5);
+            }
+            .trial-session-pill .trial-pill-time {
+                font-family: var(--font-mono);
+                font-variant-numeric: tabular-nums;
+                font-size: 13px;
+                font-weight: 600;
+                color: var(--text-secondary);
+            }
+            .trial-session-pill.warning {
+                background: rgba(180, 83, 9, 0.1);
+                border-color: rgba(180, 83, 9, 0.3);
+                color: #9a3412;
+            }
+            .trial-session-pill.warning svg,
+            .trial-session-pill.warning .trial-pill-time {
+                color: inherit;
+            }
+            :host-context([data-theme='dark']) .trial-session-pill {
+                background: rgba(255, 255, 255, 0.06);
+                border-color: rgba(255, 255, 255, 0.12);
+                color: #ededed;
+            }
+            :host-context([data-theme='dark']) .trial-session-pill svg {
+                color: #e4ff00;
+            }
+            :host-context([data-theme='dark']) .trial-session-pill .trial-pill-time {
+                color: #b8b8c4;
+            }
+            :host-context([data-theme='dark']) .trial-session-pill.warning {
+                background: rgba(245, 158, 11, 0.14);
+                border-color: rgba(245, 158, 11, 0.32);
+                color: #fbbf24;
+            }
+            :host-context([data-theme='dark']) .trial-session-pill.warning svg,
+            :host-context([data-theme='dark']) .trial-session-pill.warning .trial-pill-time {
+                color: inherit;
+            }
+            .live-banner {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                padding: 8px 14px;
+                font-size: 12px;
+                border-bottom: 1px solid var(--border);
+                flex-shrink: 0;
+                flex-wrap: wrap;
+            }
+            .live-banner.warning {
+                background: #fef3c7;
+                color: #92400e;
+            }
+            .live-banner.ended {
+                background: #fee2e2;
+                color: #991b1b;
+            }
+            .live-banner-actions {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+            .live-banner button {
+                border: 1px solid currentColor;
+                border-radius: 99px;
+                background: transparent;
+                color: inherit;
+                font-size: 11px;
+                padding: 3px 10px;
+                cursor: pointer;
+            }
+        `,
+    ];
+
+    static properties = {
+        _contextDraft: { state: true },
+        _contextSaving: { state: true },
+        _contextError: { state: true },
+        currentView: { type: String },
+        statusText: { type: String },
+        startTime: { type: Number },
+        isRecording: { type: Boolean },
+        sessionActive: { type: Boolean },
+        selectedProfile: { type: String },
+        selectedLanguage: { type: String },
+        responses: { type: Array },
+        currentResponseIndex: { type: Number },
+        selectedScreenshotInterval: { type: String },
+        selectedImageQuality: { type: String },
+        layoutMode: { type: String },
+        _viewInstances: { type: Object, state: true },
+        _isClickThrough: { state: true },
+        _awaitingNewResponse: { state: true },
+        shouldAnimateResponse: { type: Boolean },
+        _storageLoaded: { state: true },
+        _cloudHomeSelected: { state: true },
+        _whisperDownloading: { state: true },
+        _localAiDownloadProgress: { state: true },
+        _autoUpdateState: { state: true },
+        _liveBilling: { state: true },
+        _liveBillingWarning: { state: true },
+        _sessionEndedInfo: { state: true },
+    };
+
+    constructor() {
+        super();
+        this.currentView = 'main';
+        this.statusText = '';
+        this.startTime = null;
+        this.isRecording = false;
+        this.sessionActive = false;
+        this.selectedProfile = 'interview';
+        this.selectedLanguage = 'en-US';
+        this.selectedScreenshotInterval = '5';
+        this.selectedImageQuality = 'medium';
+        this.layoutMode = 'normal';
+        this.responses = [];
+        this.currentResponseIndex = -1;
+        this._viewInstances = new Map();
+        this._isClickThrough = false;
+        this._awaitingNewResponse = false;
+        this._currentResponseIsComplete = true;
+        this.shouldAnimateResponse = false;
+        this._storageLoaded = false;
+        this._cloudHomeSelected = true;
+        this._timerInterval = null;
+        this._whisperDownloading = false;
+        this._localAiDownloadProgress = { active: false, label: '', percentage: null };
+        this._autoUpdateState = { status: 'idle', releaseName: null };
+        this._liveBilling = null;
+        this._liveBillingWarning = null;
+        this._sessionEndedInfo = null;
+        this._dashboardUrl = DEFAULT_DASHBOARD_URL;
+        this._activeCloudSessionId = null;
+
+        this._loadFromStorage();
+    }
+
+    async _loadFromStorage() {
+        try {
+            const [config, prefs] = await Promise.all([cheatingDaddy.storage.getConfig(), cheatingDaddy.storage.getPreferences()]);
+
+            this.currentView = config.onboarded ? 'main' : 'onboarding';
+            this.selectedProfile = prefs.selectedProfile || 'interview';
+            this.selectedLanguage = prefs.selectedLanguage || 'en-US';
+            this.selectedScreenshotInterval = prefs.selectedScreenshotInterval || '5';
+            this.selectedImageQuality = prefs.selectedImageQuality || 'medium';
+            this.layoutMode = config.layout || 'normal';
+
+            this._storageLoaded = true;
+            this.requestUpdate();
+        } catch (error) {
+            console.error('Error loading from storage:', error);
+            this._storageLoaded = true;
+            this.requestUpdate();
+        }
+    }
+
+    connectedCallback() {
+        super.connectedCallback();
+
+        if (window.require) {
+            const { ipcRenderer } = window.require('electron');
+            ipcRenderer.on('cloud-response', (_, response) => this.handleCloudResponse(response));
+            ipcRenderer.on('cloud-billing-update', (_, billing) => {
+                this._liveBilling = billing;
+            });
+            ipcRenderer.on('cloud-billing-warning', (_, warning) => {
+                this._liveBillingWarning = warning;
+                this._showLiveUpgradeWarning(warning);
+            });
+            ipcRenderer.on('new-response', (_, response) => this.addNewResponse(response));
+            ipcRenderer.on('update-response', (_, response) => this.updateCurrentResponse(response));
+            ipcRenderer.on('update-status', (_, status) => this.setStatus(status));
+            ipcRenderer.on('click-through-toggled', (_, isEnabled) => {
+                this._isClickThrough = isEnabled;
+            });
+            ipcRenderer.on('reconnect-failed', (_, data) => this.addNewResponse(data.message));
+            ipcRenderer.on('whisper-downloading', (_, downloading) => {
+                this._whisperDownloading = downloading;
+            });
+            ipcRenderer.on('local-ai-download-progress', (_, progress) => {
+                this._localAiDownloadProgress = progress;
+            });
+            ipcRenderer.on('auto-update-state', (_, state) => {
+                this._autoUpdateState = state || { status: 'idle', releaseName: null };
+            });
+            ipcRenderer
+                .invoke('get-auto-update-state')
+                .then(state => {
+                    if (state && typeof state === 'object') this._autoUpdateState = state;
+                })
+                .catch(() => {});
+        }
+    }
+
+    disconnectedCallback() {
+        super.disconnectedCallback();
+        this._stopTimer();
+        this._hideLiveUpgrade();
+        if (window.require) {
+            const { ipcRenderer } = window.require('electron');
+            ipcRenderer.removeAllListeners('cloud-response');
+            ipcRenderer.removeAllListeners('cloud-billing-update');
+            ipcRenderer.removeAllListeners('cloud-billing-warning');
+            ipcRenderer.removeAllListeners('new-response');
+            ipcRenderer.removeAllListeners('update-response');
+            ipcRenderer.removeAllListeners('update-status');
+            ipcRenderer.removeAllListeners('click-through-toggled');
+            ipcRenderer.removeAllListeners('reconnect-failed');
+            ipcRenderer.removeAllListeners('whisper-downloading');
+            ipcRenderer.removeAllListeners('local-ai-download-progress');
+            ipcRenderer.removeAllListeners('auto-update-state');
+        }
+    }
+
+    // ── Timer ──
+
+    _startTimer() {
+        this._stopTimer();
+        if (this.startTime) {
+            this._timerInterval = setInterval(() => this.requestUpdate(), 1000);
+        }
+    }
+
+    _stopTimer() {
+        if (this._timerInterval) {
+            clearInterval(this._timerInterval);
+            this._timerInterval = null;
+        }
+    }
+
+    getElapsedTime() {
+        if (!this.startTime) return '0:00';
+        const elapsed = Math.floor((Date.now() - this.startTime) / 1000);
+        const h = Math.floor(elapsed / 3600);
+        const m = Math.floor((elapsed % 3600) / 60);
+        const s = elapsed % 60;
+        const pad = n => String(n).padStart(2, '0');
+        if (h > 0) return `${h}:${pad(m)}:${pad(s)}`;
+        return `${m}:${pad(s)}`;
+    }
+
+    getTrialRemainingSeconds() {
+        const totalSeconds =
+            Number.isFinite(this._liveBilling?.maxMinutes) && this._liveBilling.maxMinutes > 0
+                ? Math.round(this._liveBilling.maxMinutes * 60)
+                : 5 * 60;
+        if (!this.startTime) return totalSeconds;
+        const elapsed = Math.floor((Date.now() - this.startTime) / 1000);
+        return Math.max(0, totalSeconds - elapsed);
+    }
+
+    formatCountdown(seconds) {
+        const m = Math.floor(seconds / 60);
+        const s = seconds % 60;
+        return `${m}:${String(s).padStart(2, '0')}`;
+    }
+
+    // ── Status & Responses ──
+
+    setStatus(text) {
+        this.statusText = text;
+        if (text.includes('Ready') || text.includes('Listening') || text.includes('Error')) {
+            this._currentResponseIsComplete = true;
+        }
+    }
+
+    handleCloudResponse({ id, text }) {
+        this._cloudResponseIndexes ??= new Map();
+        let index = this._cloudResponseIndexes.get(id);
+        if (index === undefined) {
+            index = this.responses.length;
+            this._cloudResponseIndexes.set(id, index);
+            this.addNewResponse(text);
+        } else {
+            const responses = [...this.responses];
+            responses[index] = text;
+            this.responses = responses;
+        }
+    }
+
+    addNewResponse(response) {
+        const wasOnLatest = this.currentResponseIndex === this.responses.length - 1;
+        this.responses = [...this.responses, response];
+        if (this.currentResponseIndex === -1) {
+            this.currentResponseIndex = this.responses.length - 1;
+        }
+        this._awaitingNewResponse = false;
+        this.requestUpdate();
+    }
+
+    updateCurrentResponse(response) {
+        if (this.responses.length > 0) {
+            this.responses = [...this.responses.slice(0, -1), response];
+        } else {
+            this.addNewResponse(response);
+        }
+        this.requestUpdate();
+    }
+
+    // ── Navigation ──
+
+    navigate(view) {
+        this.currentView = view;
+        this.requestUpdate();
+    }
+
+    _showLiveUpgrade(payload) {
+        if (!this._isLiveMode() || !window.require) return;
+        const { ipcRenderer } = window.require('electron');
+        ipcRenderer.send('live-upgrade-show', {
+            ...payload,
+            url: billingDashboardUrl(this._dashboardUrl),
+        });
+    }
+
+    _showLiveUpgradeWarning(warning) {
+        if (!warning || !this._isLiveMode()) return;
+        const isTrial = this._liveBilling?.mode === 'trial';
+        const rem = warning.minutesRemaining;
+        this._showLiveUpgrade(
+            isTrial
+                ? {
+                      title: 'Free session ending soon',
+                      subtitle: 'Get credits for full-length Cloud interviews.',
+                      ctaLabel: 'Get credits',
+                  }
+                : {
+                      title: `Low Cloud balance (${formatMinutes(rem)} left)`,
+                      subtitle: 'Add credits to keep your session running.',
+                      ctaLabel: 'Add credits',
+                  }
+        );
+    }
+
+    _hideLiveUpgrade() {
+        if (!window.require) return;
+        const { ipcRenderer } = window.require('electron');
+        ipcRenderer.send('live-upgrade-hide');
+    }
+
+    handleCloudSessionEnded({ message, code }) {
+        this.sessionActive = false;
+        this._stopTimer();
+        this._liveBillingWarning = null;
+        this._sessionEndedInfo = {
+            message: message || 'Cloud session ended.',
+            code: code || 'disconnected',
+        };
+        if (isBillingErrorCode(code)) {
+            const isTrial = this._liveBilling?.mode === 'trial' || code === 'trial_limit_reached' || code === 'trial_exhausted';
+            this._showLiveUpgrade({
+                title: isTrial ? 'Free session ended' : 'Out of Cloud credits',
+                subtitle: 'Get credits to continue with full-length Cloud interviews.',
+                ctaLabel: 'Get credits',
+            });
+        }
+        this.requestUpdate();
+    }
+
+    async handleClose() {
+        if (this.currentView === 'assistant') {
+            const cloudSessionId = this._activeCloudSessionId;
+            const elapsedSeconds = this.startTime ? Math.max(0, Math.floor((Date.now() - this.startTime) / 1000)) : 0;
+            const profile = this.selectedProfile;
+            const dashboardUrl = this._dashboardUrl;
+            this._activeCloudSessionId = null;
+            this._hideLiveUpgrade();
+            cheatingDaddy.stopCapture();
+            if (window.require) {
+                const { ipcRenderer } = window.require('electron');
+                await ipcRenderer.invoke('close-session');
+            }
+            this.sessionActive = false;
+            this._liveBilling = null;
+            this._liveBillingWarning = null;
+            this._sessionEndedInfo = null;
+            this._stopTimer();
+            this.currentView = 'main';
+            if (typeof cloudSessionId === 'string' && cloudSessionId) {
+                await this.updateComplete;
+                void this.shadowRoot
+                    .querySelector('session-report-dialog')
+                    ?.open(cloudSessionId, { profile, elapsedSeconds, dashboardUrl });
+            }
+        } else {
+            if (window.require) {
+                const { ipcRenderer } = window.require('electron');
+                await ipcRenderer.invoke('quit-application');
+            }
+        }
+    }
+
+    async _installDownloadedUpdate() {
+        if (window.require) {
+            const { ipcRenderer } = window.require('electron');
+            await ipcRenderer.invoke('install-downloaded-update');
+        }
+    }
+
+    _startHeaderDrag(event) {
+        if (event.button !== 0 || event.target.closest('.navigation-meta, .window-controls')) return;
+        this._headerDragged = false;
+        this._headerDrag = { x: event.screenX, y: event.screenY, pointerId: event.pointerId, target: event.target };
+        // Capture on the original tab so a click without movement still activates it.
+        event.target.setPointerCapture(event.pointerId);
+        if (window.require) window.require('electron').ipcRenderer.send('window-drag-start');
+    }
+
+    _moveHeaderDrag(event) {
+        if (!this._headerDrag || event.pointerId !== this._headerDrag.pointerId) return;
+        if (Math.hypot(event.screenX - this._headerDrag.x, event.screenY - this._headerDrag.y) >= 4) this._headerDragged = true;
+        if (this._headerDragged && window.require) window.require('electron').ipcRenderer.send('window-drag-move');
+    }
+
+    _endHeaderDrag(event) {
+        if (!this._headerDrag || event.pointerId !== this._headerDrag.pointerId) return;
+        const { target, pointerId } = this._headerDrag;
+        this._headerDrag = null;
+        if (target.hasPointerCapture(pointerId)) target.releasePointerCapture(pointerId);
+        if (window.require) window.require('electron').ipcRenderer.send('window-drag-end');
+    }
+
+    async _handleMaximize() {
+        if (window.require) await window.require('electron').ipcRenderer.invoke('window-maximize');
+    }
+
+    async _handleMinimize() {
+        if (window.require) {
+            const { ipcRenderer } = window.require('electron');
+            await ipcRenderer.invoke('window-minimize');
+        }
+    }
+
+    async handleHideToggle() {
+        if (window.require) {
+            const { ipcRenderer } = window.require('electron');
+            await ipcRenderer.invoke('toggle-window-visibility');
+        }
+    }
+
+    // ── Session start ──
+
+    async ensureSessionContext() {
+        if (this._contextResolve) return false;
+        const prefs = await cheatingDaddy.storage.getPreferences();
+        if (prefs.customPrompt?.trim()) return true;
+        if (this._contextResolve) return false;
+        this._contextDraft = '';
+        this._contextError = '';
+        const result = new Promise(resolve => {
+            this._contextResolve = resolve;
+        });
+        await this.updateComplete;
+        this.shadowRoot.querySelector('.context-dialog').showModal();
+        return result;
+    }
+
+    closeContextDialog(accepted = false) {
+        this.shadowRoot.querySelector('.context-dialog')?.close();
+        const resolve = this._contextResolve;
+        this._contextResolve = null;
+        resolve?.(accepted);
+    }
+
+    async saveSessionContext(event) {
+        event.preventDefault();
+        const context = this._contextDraft?.trim();
+        if (!context || this._contextSaving) return;
+        this._contextSaving = true;
+        this._contextError = '';
+        try {
+            await cheatingDaddy.storage.updatePreference('customPrompt', context);
+            this.closeContextDialog(true);
+        } catch {
+            this._contextError = 'Could not save your context. Please try again.';
+        } finally {
+            this._contextSaving = false;
+        }
+    }
+
+    renderContextDialog() {
+        return html`<dialog
+            class="context-dialog"
+            aria-labelledby="context-title"
+            aria-describedby="context-note"
+            @cancel=${event => {
+                event.preventDefault();
+                if (!this._contextSaving) this.closeContextDialog();
+            }}
+        >
+            <form @submit=${this.saveSessionContext}>
+                <h2 id="context-title">Please fill in your resume and role details</h2>
+                <textarea
+                    aria-label="Resume and role details"
+                    aria-describedby="context-note"
+                    placeholder="Paste your resume and describe the role…"
+                    required
+                    autofocus
+                    .value=${this._contextDraft || ''}
+                    ?disabled=${this._contextSaving}
+                    @input=${event => {
+                        this._contextDraft = event.target.value;
+                    }}
+                ></textarea>
+                <p id="context-note">This will give AI the context to answer during the meeting.</p>
+                ${this._contextError ? html`<p class="context-error" role="alert">${this._contextError}</p>` : ''}
+                <div class="context-actions">
+                    <button class="context-cancel" type="button" ?disabled=${this._contextSaving} @click=${() => this.closeContextDialog()}>
+                        Cancel
+                    </button>
+                    <button class="btn-primary" type="submit" ?disabled=${this._contextSaving || !this._contextDraft?.trim()}>
+                        ${this._contextSaving ? 'Saving…' : 'Save and start session'}
+                    </button>
+                </div>
+            </form>
+        </dialog>`;
+    }
+
+    async handleCloudStart() {
+        const permissions = this.renderRoot.querySelector('permission-gate');
+        if (permissions) {
+            await permissions.check();
+            if (permissions.blocked) return;
+        }
+        // Cloud only: profile, context/JD, resume, platform, answer style, and custom instructions. Local starts as before.
+        const details = await this.shadowRoot.querySelector('start-session-dialog').open();
+        if (!details) return;
+        if (details.profile) this.selectedProfile = details.profile;
+        this._cloudResponseIndexes = new Map();
+        this._liveBilling = null;
+        this._liveBillingWarning = null;
+        this._sessionEndedInfo = null;
+        this._activeCloudSessionId = null;
+        this._hideLiveUpgrade();
+        if (cheatingDaddy.dashboardUrl) this._dashboardUrl = cheatingDaddy.dashboardUrl;
+        const cloudSessionId = await cheatingDaddy.initializeCloud(this.selectedProfile, details);
+        this._activeCloudSessionId = typeof cloudSessionId === 'string' ? cloudSessionId : null;
+        this.responses = [];
+        this.currentResponseIndex = -1;
+        await cheatingDaddy.startCloudCapture();
+        this.startTime = Date.now();
+        this.sessionActive = true;
+        this.currentView = 'assistant';
+        this._startTimer();
+    }
+
+    async handleStart() {
+        this._activeCloudSessionId = null;
+        const permissions = this.renderRoot.querySelector('permission-gate');
+        if (permissions) {
+            await permissions.check();
+            if (permissions.blocked) return;
+        }
+        if (!(await this.ensureSessionContext())) return;
+        const prefs = await cheatingDaddy.storage.getPreferences();
+        const providerMode = prefs.providerMode === 'cloud' ? 'byok' : prefs.providerMode || 'byok';
+
+        if (providerMode === 'cloud') {
+            const creds = await cheatingDaddy.storage.getCredentials();
+            if (!creds.cloudToken || creds.cloudToken.trim() === '') {
+                const mainView = this.shadowRoot.querySelector('main-view');
+                if (mainView && mainView.triggerApiKeyError) {
+                    mainView.triggerApiKeyError();
+                }
+                return;
+            }
+
+            const success = await cheatingDaddy.initializeCloud(this.selectedProfile);
+            if (!success) {
+                const mainView = this.shadowRoot.querySelector('main-view');
+                if (mainView && mainView.triggerApiKeyError) {
+                    mainView.triggerApiKeyError();
+                }
+                return;
+            }
+        } else if (providerMode === 'local') {
+            const success = await cheatingDaddy.initializeLocal(this.selectedProfile);
+            if (!success) {
+                const mainView = this.shadowRoot.querySelector('main-view');
+                if (mainView && mainView.triggerApiKeyError) {
+                    mainView.triggerApiKeyError();
+                }
+                return;
+            }
+        } else {
+            const apiKey = await cheatingDaddy.storage.getApiKey();
+            if (!apiKey || apiKey === '') {
+                const mainView = this.shadowRoot.querySelector('main-view');
+                if (mainView && mainView.triggerApiKeyError) {
+                    mainView.triggerApiKeyError();
+                }
+                return;
+            }
+
+            await cheatingDaddy.initializeGemini(this.selectedProfile, this.selectedLanguage);
+        }
+
+        cheatingDaddy.startCapture(this.selectedScreenshotInterval, this.selectedImageQuality);
+        this.responses = [];
+        this.currentResponseIndex = -1;
+        this.startTime = Date.now();
+        this.sessionActive = true;
+        this.currentView = 'assistant';
+        this._startTimer();
+    }
+
+    async handleCancelLocalDownload() {
+        await cheatingDaddy.cancelLocalInitialization();
+    }
+
+    async handleAPIKeyHelp() {
+        if (window.require) {
+            const { ipcRenderer } = window.require('electron');
+            await ipcRenderer.invoke('open-external', 'https://cheatingdaddy.com/help/api-key');
+        }
+    }
+
+    async handleGroqAPIKeyHelp() {
+        if (window.require) {
+            const { ipcRenderer } = window.require('electron');
+            await ipcRenderer.invoke('open-external', 'https://console.groq.com/keys');
+        }
+    }
+
+    // ── Settings handlers ──
+
+    async handleProfileChange(profile) {
+        this.selectedProfile = profile;
+        await cheatingDaddy.storage.updatePreference('selectedProfile', profile);
+    }
+
+    async handleLanguageChange(language) {
+        this.selectedLanguage = language;
+        await cheatingDaddy.storage.updatePreference('selectedLanguage', language);
+    }
+
+    async handleScreenshotIntervalChange(interval) {
+        this.selectedScreenshotInterval = interval;
+        await cheatingDaddy.storage.updatePreference('selectedScreenshotInterval', interval);
+    }
+
+    async handleImageQualityChange(quality) {
+        this.selectedImageQuality = quality;
+        await cheatingDaddy.storage.updatePreference('selectedImageQuality', quality);
+    }
+
+    async handleLayoutModeChange(layoutMode) {
+        this.layoutMode = layoutMode;
+        await cheatingDaddy.storage.updateConfig('layout', layoutMode);
+        this.requestUpdate();
+    }
+
+    async handleExternalLinkClick(url) {
+        if (window.require) {
+            const { ipcRenderer } = window.require('electron');
+            await ipcRenderer.invoke('open-external', url);
+        }
+    }
+
+    async handleSendText(message) {
+        const result = await window.cheatingDaddy.sendTextMessage(message);
+        if (!result.success) {
+            this.setStatus('Error sending message: ' + result.error);
+        } else {
+            this.setStatus('Message sent...');
+            this._awaitingNewResponse = true;
+        }
+    }
+
+    handleResponseIndexChanged(e) {
+        this.currentResponseIndex = e.detail.index;
+        this.shouldAnimateResponse = false;
+        this.requestUpdate();
+    }
+
+    handleOnboardingComplete() {
+        this.currentView = 'main';
+    }
+
+    updated(changedProperties) {
+        super.updated(changedProperties);
+
+        if (changedProperties.has('currentView') && window.require) {
+            const { ipcRenderer } = window.require('electron');
+            ipcRenderer.send('view-changed', this.currentView);
+        }
+    }
+
+    // ── Helpers ──
+
+    _isLiveMode() {
+        return this.currentView === 'assistant';
+    }
+
+    // ── Render ──
+
+    renderCurrentView() {
+        switch (this.currentView) {
+            case 'onboarding':
+                return html`
+                    <onboarding-view .onComplete=${() => this.handleOnboardingComplete()} .onClose=${() => this.handleClose()}></onboarding-view>
+                `;
+
+            case 'main':
+                return html`
+                    <main-view
+                        @home-mode-changed=${event => {
+                            this._cloudHomeSelected = event.detail.cloud;
+                            if (this._cloudHomeSelected && this.currentView === 'ai-customize') {
+                                this.currentView = 'main';
+                            }
+                        }}
+                        .selectedProfile=${this.selectedProfile}
+                        .onProfileChange=${p => this.handleProfileChange(p)}
+                        .onCloudStart=${() => this.handleCloudStart()}
+                        .onStart=${() => this.handleStart()}
+                        .onExternalLink=${url => this.handleExternalLinkClick(url)}
+                        .whisperDownloading=${this._whisperDownloading}
+                        .downloadProgress=${this._localAiDownloadProgress}
+                        .onCancelDownload=${() => this.handleCancelLocalDownload()}
+                    ></main-view>
+                `;
+
+            case 'ai-customize':
+                return html`
+                    <ai-customize-view
+                        .selectedProfile=${this.selectedProfile}
+                        .onProfileChange=${p => this.handleProfileChange(p)}
+                    ></ai-customize-view>
+                `;
+
+            case 'customize':
+                return html`
+                    <customize-view
+                        .onLogin=${async () => {
+                            this.currentView = 'main';
+                            await this.updateComplete;
+                            await this.shadowRoot.querySelector('main-view')?.openCloudLogin();
+                        }}
+                        .onExternalLink=${url => this.handleExternalLinkClick(url)}
+                        .selectedProfile=${this.selectedProfile}
+                        .selectedLanguage=${this.selectedLanguage}
+                        .selectedScreenshotInterval=${this.selectedScreenshotInterval}
+                        .selectedImageQuality=${this.selectedImageQuality}
+                        .layoutMode=${this.layoutMode}
+                        .onProfileChange=${p => this.handleProfileChange(p)}
+                        .onLanguageChange=${l => this.handleLanguageChange(l)}
+                        .onScreenshotIntervalChange=${i => this.handleScreenshotIntervalChange(i)}
+                        .onImageQualityChange=${q => this.handleImageQualityChange(q)}
+                        .onLayoutModeChange=${lm => this.handleLayoutModeChange(lm)}
+                    ></customize-view>
+                `;
+
+            case 'feedback':
+                return html`<feedback-view></feedback-view>`;
+
+            case 'help':
+                return html`<help-view .onExternalLinkClick=${url => this.handleExternalLinkClick(url)}></help-view>`;
+
+            case 'history':
+                return html`<history-view .onExternalLink=${url => this.handleExternalLinkClick(url)}></history-view>`;
+
+            case 'assistant':
+                return html`
+                    <assistant-view
+                        .responses=${this.responses}
+                        .currentResponseIndex=${this.currentResponseIndex}
+                        .selectedProfile=${this.selectedProfile}
+                        .onSendText=${msg => this.handleSendText(msg)}
+                        .shouldAnimateResponse=${this.shouldAnimateResponse}
+                        @response-index-changed=${this.handleResponseIndexChanged}
+                        @response-animation-complete=${() => {
+                            this.shouldAnimateResponse = false;
+                            this._currentResponseIsComplete = true;
+                            this.requestUpdate();
+                        }}
+                    ></assistant-view>
+                `;
+
+            default:
+                return html`<div>Unknown view: ${this.currentView}</div>`;
+        }
+    }
+
+    renderTopNavigation() {
+        const items = [
+            {
+                id: 'main',
+                label: 'Home',
+                icon: html`<svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                    <path
+                        d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,160H40V56H216V200ZM80,84A12,12,0,1,1,68,72,12,12,0,0,1,80,84Zm40,0a12,12,0,1,1-12-12A12,12,0,0,1,120,84Z"
+                    />
+                </svg>`,
+            },
+            ...(this._cloudHomeSelected
+                ? []
+                : [
+                      {
+                          id: 'ai-customize',
+                          label: 'AI Customization',
+                          icon: html`<svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                              <path
+                                  d="M197.58,129.06,146,110l-19-51.62a15.92,15.92,0,0,0-29.88,0L78,110l-51.62,19a15.92,15.92,0,0,0,0,29.88L78,178l19,51.62a15.92,15.92,0,0,0,29.88,0L146,178l51.62-19a15.92,15.92,0,0,0,0-29.88ZM137,164.22a8,8,0,0,0-4.74,4.74L112,223.85,91.78,169A8,8,0,0,0,87,164.22L32.15,144,87,123.78A8,8,0,0,0,91.78,119L112,64.15,132.22,119a8,8,0,0,0,4.74,4.74L191.85,144ZM144,40a8,8,0,0,1,8-8h16V16a8,8,0,0,1,16,0V32h16a8,8,0,0,1,0,16H184V64a8,8,0,0,1-16,0V48H152A8,8,0,0,1,144,40ZM248,88a8,8,0,0,1-8,8h-8v8a8,8,0,0,1-16,0V96h-8a8,8,0,0,1,0-16h8V72a8,8,0,0,1,16,0v8h8A8,8,0,0,1,248,88Z"
+                              />
+                          </svg>`,
+                      },
+                  ]),
+            {
+                id: 'history',
+                label: 'History',
+                icon: html`<svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                    <path
+                        d="M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM72,48v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24V80H48V48ZM208,208H48V96H208V208Z"
+                    />
+                </svg>`,
+            },
+            {
+                id: 'customize',
+                label: 'Settings',
+                icon: html`<svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                    <path
+                        d="M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z"
+                    />
+                </svg>`,
+            },
+            {
+                id: 'feedback',
+                label: 'Feedback',
+                icon: html`<svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                    <path
+                        d="M224,48H32a8,8,0,0,0-8,8V192a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A8,8,0,0,0,224,48Zm-96,85.15L52.57,64H203.43ZM98.71,128,40,181.81V74.19Zm11.84,10.85,12,11.05a8,8,0,0,0,10.82,0l12-11.05,58,53.15H52.57ZM157.29,128,216,74.18V181.82Z"
+                    />
+                </svg>`,
+            },
+            {
+                id: 'help',
+                label: 'Help',
+                icon: html`<svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                    <path
+                        d="M140,180a12,12,0,1,1-12-12A12,12,0,0,1,140,180ZM128,72c-22.06,0-40,16.15-40,36v4a8,8,0,0,0,16,0v-4c0-11,10.77-20,24-20s24,9,24,20-10.77,20-24,20a8,8,0,0,0-8,8v8a8,8,0,0,0,16,0v-.72c18.24-3.35,32-17.9,32-35.28C168,88.15,150.06,72,128,72Zm104,56A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z"
+                    />
+                </svg>`,
+            },
+        ];
+
+        return html`
+            <header
+                class="top-navigation"
+                @pointerdown=${this._startHeaderDrag}
+                @pointermove=${this._moveHeaderDrag}
+                @pointerup=${this._endHeaderDrag}
+                @pointercancel=${this._endHeaderDrag}
+                @lostpointercapture=${this._endHeaderDrag}
+            >
+                <nav class="navigation-scroll" aria-label="Main navigation">
+                    <div class="segments" role="group" aria-label="Choose page">
+                        ${items.map(
+                            item => html`
+                                <button
+                                    class="brand-segment"
+                                    aria-pressed=${this.currentView === item.id}
+                                    @click=${event => {
+                                        if (event.detail === 0 || !this._headerDragged) this.navigate(item.id);
+                                    }}
+                                    title=${item.label}
+                                    aria-current=${this.currentView === item.id ? 'page' : 'false'}
+                                >
+                                    ${item.label}
+                                </button>
+                            `
+                        )}
+                    </div>
+                </nav>
+                <div class="window-controls">
+                    ${this._renderAutoUpdateControl()}
+                    <button class="icon-button window-close" @click=${() => this.handleClose()} title="Close" aria-label="Close">
+                        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                            <path
+                                d="M205.66,194.34a8,8,0,0,1-11.32,11.32L128,139.31,61.66,205.66a8,8,0,0,1-11.32-11.32L116.69,128,50.34,61.66A8,8,0,0,1,61.66,50.34L128,116.69l66.34-66.35a8,8,0,0,1,11.32,11.32L139.31,128Z"
+                            />
+                        </svg>
+                    </button>
+                </div>
+                <div class="navigation-meta"></div>
+            </header>
+        `;
+    }
+
+    _renderAutoUpdateControl() {
+        const status = this._autoUpdateState?.status;
+        if (status === 'downloading') {
+            return html`
+                <div class="update-status-wrap" tabindex="0" role="status" aria-label="Downloading update">
+                    <span class="update-loader-btn" aria-hidden="true">
+                        <span class="update-spinner"></span>
+                    </span>
+                    <span class="update-tooltip" role="tooltip">Downloading update…</span>
+                </div>
+            `;
+        }
+        if (status === 'ready') {
+            const versionLabel = this._autoUpdateState?.releaseName ? ` (${this._autoUpdateState.releaseName})` : '';
+            const tooltip = `Update ready${versionLabel} — click to restart`;
+            return html`
+                <div class="update-status-wrap">
+                    <button
+                        type="button"
+                        class="update-restart-btn"
+                        @click=${() => this._installDownloadedUpdate()}
+                        aria-label=${tooltip}
+                    >
+                        <svg width="15" height="15" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                            <path
+                                d="M240,56v48a8,8,0,0,1-8,8H184a8,8,0,0,1,0-16H211.4L184.81,71.64l-.25-.24a80,80,0,1,0-1.67,114.78,8,8,0,0,1,11,11.63A95.44,95.44,0,0,1,128,224h-1.32A96,96,0,1,1,195.75,60L224,85.8V56a8,8,0,1,1,16,0Z"
+                            />
+                        </svg>
+                        <span class="update-restart-label">Restart to update</span>
+                    </button>
+                    <span class="update-tooltip" role="tooltip">${tooltip}</span>
+                </div>
+            `;
+        }
+        return '';
+    }
+
+    _renderTrialPill() {
+        const remaining = this.getTrialRemainingSeconds();
+        const warning = remaining <= 60 || Boolean(this._liveBillingWarning);
+        return html`
+            <span class="trial-session-pill ${warning ? 'warning' : ''}">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
+                    <path
+                        d="M14.5 1.25C15.0523 1.25 15.5 1.69772 15.5 2.25C15.5 2.80228 15.0523 3.25 14.5 3.25H9.5C8.94772 3.25 8.5 2.80228 8.5 2.25C8.5 1.69772 8.94772 1.25 9.5 1.25H14.5Z"
+                        fill="currentColor"
+                    ></path>
+                    <path
+                        d="M12 4.25C14.2033 4.25 16.2256 5.02159 17.8145 6.30762L18.6143 5.50879C18.9945 5.12864 19.611 5.12858 19.9912 5.50879C20.3714 5.889 20.3714 6.50549 19.9912 6.88574L19.1914 7.68457C20.478 9.27354 21.25 11.2962 21.25 13.5C21.25 18.6086 17.1086 22.75 12 22.75C6.89137 22.75 2.75 18.6086 2.75 13.5C2.75 8.39137 6.89137 4.25 12 4.25ZM16.207 9.29297C15.8409 8.92685 15.2619 8.90426 14.8691 9.22461L14.793 9.29297L11.293 12.793C10.9026 13.1835 10.9025 13.8165 11.293 14.207C11.6835 14.5974 12.3165 14.5974 12.707 14.207L16.207 10.707L16.2754 10.6309C16.5957 10.2381 16.573 9.65909 16.207 9.29297Z"
+                        fill="currentColor"
+                    ></path>
+                </svg>
+                ${remaining > 0
+                    ? html`<span>Trial session</span><span class="trial-pill-time">${this.formatCountdown(remaining)}</span>`
+                    : html`<span>Session will close soon</span>`}
+            </span>
+        `;
+    }
+
+    renderLiveBar() {
+        if (!this._isLiveMode()) return '';
+        const isTrial = this._liveBilling?.mode === 'trial';
+
+        return html`
+            <div class="live-bar">
+                <div class="live-bar-left">
+                    <button class="live-bar-back" @click=${() => this.handleClose()} title="End session">
+                        <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                            <path
+                                d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"
+                            />
+                        </svg>
+                    </button>
+                </div>
+                <div class="live-bar-right">
+                    ${isTrial
+                        ? this._renderTrialPill()
+                        : html`
+                              ${this._liveBillingWarning && Number.isFinite(this._liveBillingWarning.minutesRemaining)
+                                  ? html`<span class="live-billing-pill warning">${formatMinutes(this._liveBillingWarning.minutesRemaining)} left</span>`
+                                  : ''}
+                              <span class="live-bar-text">${this.getElapsedTime()}</span>
+                          `}
+                    ${this._isClickThrough ? html`<span class="live-bar-text">[click through]</span>` : ''}
+                    <button
+                        class="live-bar-back"
+                        title="Shortcuts"
+                        aria-label="Shortcuts"
+                        aria-haspopup="dialog"
+                        @pointerdown=${() => window.require('electron').ipcRenderer.send('live-settings-button-down', 'help')}
+                        @click=${() => window.require('electron').ipcRenderer.invoke('live-settings-toggle', 'help')}
+                    >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="8.5" />
+                            <path d="M9.6 9.6a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.2-2.4 3.6" />
+                            <circle cx="12" cy="16.9" r="0.4" fill="currentColor" />
+                        </svg>
+                    </button>
+                    <button
+                        class="live-bar-back"
+                        title="Live settings"
+                        aria-label="Live settings"
+                        aria-haspopup="dialog"
+                        @pointerdown=${() => window.require('electron').ipcRenderer.send('live-settings-button-down', 'settings')}
+                        @click=${() => window.require('electron').ipcRenderer.invoke('live-settings-toggle', 'settings')}
+                    >
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                            <path d="M4 7h6m4 0h6M4 17h10m4 0h2" />
+                            <circle cx="12" cy="7" r="2" />
+                            <circle cx="16" cy="17" r="2" />
+                        </svg>
+                    </button>
+                    <button class="hide-button" @click=${() => this.handleHideToggle()}>Hide</button>
+                </div>
+            </div>
+        `;
+    }
+
+    _renderLiveBanner() {
+        if (this._sessionEndedInfo) {
+            return html`
+                <div class="live-banner ended" role="alert">
+                    <span>${this._sessionEndedInfo.message}</span>
+                    <div class="live-banner-actions">
+                        <button type="button" @click=${() => this.handleClose()}>Back</button>
+                    </div>
+                </div>
+            `;
+        }
+        return '';
+    }
+
+    render() {
+        // Onboarding is fullscreen
+        if (this.currentView === 'onboarding') {
+            return html` <div class="fullscreen">${this.renderCurrentView()}</div> `;
+        }
+
+        const isLive = this._isLiveMode();
+
+        return html`
+            <div class="app-shell ${isLive ? 'live' : this.currentView === 'main' && this._cloudHomeSelected ? 'cloud-home' : ''}">
+                ${isLive ? '' : this.renderTopNavigation()}
+                <div class="content">
+                    ${isLive ? this.renderLiveBar() : ''}
+                    ${isLive ? this._renderLiveBanner() : ''}
+                    <div class="content-inner ${isLive ? 'live' : ''}">${this.renderCurrentView()}</div>
+                </div>
+            </div>
+            ${this.renderContextDialog()}
+            <start-session-dialog .onExternalLink=${url => this.handleExternalLinkClick(url)}></start-session-dialog>
+            <session-report-dialog .onExternalLink=${url => this.handleExternalLinkClick(url)}></session-report-dialog>
+            ${this._storageLoaded && this.currentView === 'main' ? html`<permission-gate></permission-gate>` : ''}
+        `;
+    }
+}
+
+customElements.define('cheating-daddy-app', CheatingDaddyApp);

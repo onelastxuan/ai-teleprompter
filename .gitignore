@@ -1,0 +1,14 @@
+node_modules/
+out/
+dist/
+.env*
+context.txt
+*.log
+*.zip
+*.bin
+*.exe
+*.pdf
+*.docx
+*.lnk
+*.asar
+src/generated/
